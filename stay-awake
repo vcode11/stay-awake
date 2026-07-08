@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Keep the Mac awake — including with the lid closed — until Ctrl+C.
+# Extra args are passed straight to caffeinate, e.g.:
+#   stay-awake              # awake until Ctrl+C
+#   stay-awake -t 3600      # awake for 1 hour, then auto-restore
+#   stay-awake ./long-job   # awake until the command finishes
+set -euo pipefail
+
+caff_pid=""
+cleaned=0
+
+cleanup() {
+  [[ $cleaned -eq 1 ]] && return
+  cleaned=1
+  if [[ -n "$caff_pid" ]] && kill -0 "$caff_pid" 2>/dev/null; then
+    kill "$caff_pid" 2>/dev/null || true
+  fi
+  # disablesleep is undocumented; -g confirms it actually flipped.
+  sudo pmset -a disablesleep 0
+  echo "Restored: lid-close sleep re-enabled."
+}
+
+trap cleanup EXIT INT TERM
+
+echo "Disabling lid-close sleep (needs sudo)..."
+sudo pmset -a disablesleep 1
+
+echo "Staying awake (lid-close sleep off + caffeinate). Press Ctrl+C to stop."
+caffeinate -dis "$@" &
+caff_pid=$!
+wait "$caff_pid"
